@@ -328,16 +328,17 @@ export default function AdminLiveDashboard() {
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.departmentComparison} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="name" stroke="rgba(255,255,255,0.3)" fontSize={10} />
-                  <YAxis stroke="rgba(255,255,255,0.3)" fontSize={10} allowDecimals={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="name" stroke="var(--chart-tick)" fontSize={10} />
+                  <YAxis stroke="var(--chart-tick)" fontSize={10} allowDecimals={false} />
                   <RechartsTooltip 
-                    contentStyle={{ backgroundColor: '#12122a', borderColor: 'rgba(255,255,255,0.1)', borderRadius: '12px' }}
-                    itemStyle={{ color: '#fff', fontSize: '12px' }}
+                    contentStyle={{ backgroundColor: 'var(--chart-tooltip-bg)', borderColor: 'var(--glass-border)', borderRadius: '12px', boxShadow: 'var(--shadow)' }}
+                    itemStyle={{ color: 'var(--text-primary)', fontSize: '12px' }}
+                    labelStyle={{ color: 'var(--text-secondary)', fontWeight: 600 }}
                   />
-                  <Legend wrapperStyle={{ fontSize: '10px' }} />
-                  <Bar dataKey="active" name="Active Today" fill="var(--success)" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="total" name="Total Members" fill="rgba(255,255,255,0.1)" radius={[4, 4, 0, 0]} />
+                  <Legend wrapperStyle={{ fontSize: '11px' }} />
+                  <Bar dataKey="active" name="Active Today" fill="var(--success)" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="total" name="Total Members" fill="var(--primary-soft)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

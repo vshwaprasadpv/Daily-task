@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
+import prisma from '@/lib/prisma';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'creative-team-productivity-secret-key-2026';
 
@@ -25,7 +26,26 @@ export async function getAuthenticatedUser() {
     const cookieStore = await cookies();
     const tokenCookie = cookieStore.get('auth_token');
     if (!tokenCookie) return null;
-    return verifyToken(tokenCookie.value);
+    const decoded = verifyToken(tokenCookie.value);
+    if (!decoded || !decoded.id) return null;
+
+    // Fetch live user record to ensure latest role & active status
+    const dbUser = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        department: true,
+        profilePictureUrl: true,
+        employeeId: true
+      }
+    });
+
+    if (!dbUser || dbUser.status === 'DISABLED') return null;
+    return dbUser;
   } catch (err) {
     return null;
   }

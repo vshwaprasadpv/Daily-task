@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import { 
   Database, Plus, Download, RotateCcw, Trash2, 
-  AlertTriangle, ShieldAlert, CheckCircle, Info, HardDrive, Clock
+  AlertTriangle, ShieldAlert, CheckCircle, Info, HardDrive, Clock,
+  RefreshCw, CheckCircle2, ShieldCheck, Zap
 } from 'lucide-react';
 
 export default function AdminBackups() {
@@ -71,7 +72,7 @@ export default function AdminBackups() {
       const res = await fetch('/api/backups', { method: 'POST' });
       const data = await res.json();
       if (res.ok) {
-        setSuccessMessage('Database backup created successfully! 🎉');
+        setSuccessMessage(`Database backup created successfully! (${data.totalRecords || ''} records archived) 🎉`);
         fetchBackups();
       } else {
         setErrorMessage(data.error || 'Failed to create backup');
@@ -177,7 +178,7 @@ export default function AdminBackups() {
         setSuccessMessage('Database restored successfully! Re-routing to Dashboard...');
         setTimeout(() => {
           window.location.href = '/';
-        }, 3000);
+        }, 2500);
       } else {
         setErrorMessage(data.error || 'Restore failed');
       }
@@ -190,7 +191,7 @@ export default function AdminBackups() {
 
   // Helper formats
   const formatBytes = (bytes) => {
-    if (bytes === 0) return '0 Bytes';
+    if (!bytes || bytes === 0) return '0 Bytes';
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
@@ -199,31 +200,49 @@ export default function AdminBackups() {
 
   // Metrics
   const totalBackups = backups.length;
-  const totalSize = backups.reduce((acc, b) => acc + b.size, 0);
-  const lastBackupDate = backups.length > 0 ? new Date(backups[0].createdAt).toLocaleDateString('en-IN') : 'Never';
+  const autoBackupsCount = backups.filter(b => b.isAutomated).length;
+  const totalSize = backups.reduce((acc, b) => acc + (b.size || 0), 0);
+  const lastBackupDate = backups.length > 0 ? new Date(backups[0].createdAt).toLocaleString('en-IN') : 'Never';
 
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-main)]">
+    <div className="flex min-h-screen bg-[var(--bg-primary)]">
       <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
-        <header className="flex justify-between items-end mb-8">
+      <main className="flex-1 p-4 pt-16 sm:p-6 sm:pt-16 lg:p-8 lg:pt-8 overflow-y-auto overflow-x-hidden">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-              <Database className="w-6 h-6 text-[var(--primary)]" />
-              Database Backups & Restore
-            </h1>
-            <p className="text-[var(--text-muted)] mt-1">Take backups, restore platform state, or download data archives.</p>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+                <Database className="w-6 h-6 text-[var(--primary)]" />
+                Database Backups & Restore
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                <Zap className="w-3.5 h-3.5 animate-pulse" />
+                Auto-Backup: Every 1 Hour
+              </span>
+            </div>
+            <p className="text-[var(--text-muted)] mt-1">Automatic 1-hour hourly backups and manual snapshots for full platform state persistence.</p>
           </div>
-          <button 
-            onClick={handleCreateBackup}
-            disabled={actionLoading}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] text-white font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 shadow-[0_0_15px_rgba(108,92,231,0.4)]"
-          >
-            <Plus className="w-4 h-4" />
-            Create New Backup
-          </button>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={fetchBackups}
+              disabled={loading}
+              className="flex items-center gap-1.5 px-3.5 py-2.5 bg-[rgba(255,255,255,0.05)] hover:bg-[rgba(255,255,255,0.1)] text-white text-sm font-medium rounded-lg transition-colors border border-[var(--glass-border)] cursor-pointer"
+              title="Refresh list"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <button 
+              onClick={handleCreateBackup}
+              disabled={actionLoading}
+              className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] text-white text-sm font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 shadow-[0_0_15px_rgba(108,92,231,0.4)] cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Create Manual Backup
+            </button>
+          </div>
         </header>
 
         {/* Alerts */}
@@ -241,7 +260,7 @@ export default function AdminBackups() {
         )}
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="glass-panel p-5 rounded-xl border border-[var(--glass-border)] flex items-center gap-4">
             <div className="p-3.5 rounded-lg bg-[rgba(108,92,231,0.1)] text-[var(--primary-light)]">
               <Database className="w-6 h-6" />
@@ -251,42 +270,61 @@ export default function AdminBackups() {
               <h3 className="text-2xl font-bold text-white mt-1">{totalBackups}</h3>
             </div>
           </div>
+          
+          <div className="glass-panel p-5 rounded-xl border border-[var(--glass-border)] flex items-center gap-4">
+            <div className="p-3.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+              <Clock className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Hourly Auto Backups</p>
+              <h3 className="text-2xl font-bold text-white mt-1">{autoBackupsCount}</h3>
+            </div>
+          </div>
+
           <div className="glass-panel p-5 rounded-xl border border-[var(--glass-border)] flex items-center gap-4">
             <div className="p-3.5 rounded-lg bg-[rgba(6,182,212,0.1)] text-[var(--accent)]">
               <HardDrive className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Storage Space Used</p>
+              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Storage Used</p>
               <h3 className="text-2xl font-bold text-white mt-1">{formatBytes(totalSize)}</h3>
             </div>
           </div>
+
           <div className="glass-panel p-5 rounded-xl border border-[var(--glass-border)] flex items-center gap-4">
             <div className="p-3.5 rounded-lg bg-[rgba(245,158,11,0.1)] text-[var(--warning)]">
-              <Clock className="w-6 h-6" />
+              <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Last Backup Created</p>
-              <h3 className="text-2xl font-bold text-white mt-1">{lastBackupDate}</h3>
+              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Latest Snapshot</p>
+              <h3 className="text-xs font-medium text-white mt-2 truncate max-w-[150px]">{lastBackupDate}</h3>
             </div>
           </div>
         </div>
 
-        {/* Warning Information Banner */}
-        <div className="flex items-center gap-3 bg-[rgba(245,158,11,0.05)] border border-[var(--warning)]/20 p-4 rounded-xl text-xs text-[var(--text-secondary)] mb-8">
-          <Info className="w-5 h-5 text-[var(--warning)] flex-shrink-0" />
-          <p>Database backups store structural tables and operational records (Users, OKRs, work logs, clients, etc.). Keep routine backups before updating users or running batch imports. Database restoration overwrites active operational databases immediately.</p>
+        {/* Status / Notice Banner */}
+        <div className="flex items-center justify-between gap-4 bg-[rgba(16,185,129,0.05)] border border-emerald-500/20 p-4 rounded-xl text-xs text-emerald-200/90 mb-8">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <div>
+              <p className="font-semibold text-white">Automated 1-Hour Database Backup Daemon is Running</p>
+              <p className="text-[var(--text-muted)] mt-0.5">The system takes an automated snapshot of all 16 database tables (Users, Clients, Work Logs, Passwords, OKRs, Assets) every 1 hour.</p>
+            </div>
+          </div>
         </div>
 
         {/* Backups Table */}
         <div className="glass-panel rounded-xl border border-[var(--glass-border)] overflow-hidden">
-          <div className="p-4 border-b border-[var(--glass-border)]">
-            <h2 className="font-bold text-white">Backup Archives</h2>
+          <div className="p-4 border-b border-[var(--glass-border)] flex items-center justify-between">
+            <h2 className="font-bold text-white">Backup Archives ({backups.length})</h2>
           </div>
           
-          <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[rgba(255,255,255,0.02)]">
                 <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">File Name</th>
+                <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Type</th>
                 <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Date Created</th>
                 <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Size</th>
                 <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider text-right">Actions</th>
@@ -295,19 +333,30 @@ export default function AdminBackups() {
             <tbody className="divide-y divide-[var(--glass-border)]">
               {loading ? (
                 <tr>
-                  <td colSpan="4" className="p-8 text-center text-[var(--text-muted)]">
+                  <td colSpan="5" className="p-8 text-center text-[var(--text-muted)]">
                     Loading backup directories...
                   </td>
                 </tr>
               ) : backups.length === 0 ? (
                 <tr>
-                  <td colSpan="4" className="p-8 text-center text-[var(--text-muted)]">
-                    No database backups found. Click "Create New Backup" above to make your first archive.
+                  <td colSpan="5" className="p-8 text-center text-[var(--text-muted)]">
+                    No database backups found. Click "Create Manual Backup" above to make your first archive.
                   </td>
                 </tr>
               ) : backups.map(b => (
                 <tr key={b.id} className="hover:bg-[rgba(255,255,255,0.01)] transition-colors">
                   <td className="p-4 font-mono text-sm text-[var(--primary-light)]">{b.filename}</td>
+                  <td className="p-4 text-xs">
+                    {b.isAutomated ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-medium">
+                        <Clock className="w-3 h-3" /> Hourly Auto
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 font-medium">
+                        <Database className="w-3 h-3" /> Manual
+                      </span>
+                    )}
+                  </td>
                   <td className="p-4 text-sm text-[var(--text-muted)]">
                     {new Date(b.createdAt).toLocaleString('en-IN')}
                   </td>
@@ -343,7 +392,8 @@ export default function AdminBackups() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       </main>
 
@@ -362,7 +412,7 @@ export default function AdminBackups() {
             <form onSubmit={handleRestore} className="p-6">
               <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl text-xs text-yellow-200/90 leading-relaxed mb-5">
                 <strong className="block text-sm font-semibold mb-1">Confirm Restoration</strong>
-                Restoring database from <strong>{selectedBackup?.filename}</strong> will overwrite current users, creative work logs, and permissions. Any logs input after this backup date will be permanently deleted.
+                Restoring database from <strong>{selectedBackup?.filename}</strong> will overwrite current users, creative work logs, and permissions with this archive's snapshot.
               </div>
 
               <div className="space-y-4">

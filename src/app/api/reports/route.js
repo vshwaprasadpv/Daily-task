@@ -6,32 +6,52 @@ import ExcelJS from 'exceljs';
 
 export const dynamic = 'force-dynamic';
 
-async function getFilteredLogs(timeframe, department) {
+async function getFilteredLogs(timeframe, department, startDateParam, endDateParam) {
   const now = new Date();
-  let dateLimit = new Date();
+  let startLimit = new Date();
+  let endLimit = new Date(now.getFullYear() + 1, 11, 31, 23, 59, 59);
 
   switch (timeframe) {
     case 'weekly':
-      dateLimit.setDate(now.getDate() - 7);
+      startLimit = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7, 0, 0, 0);
       break;
     case 'monthly':
-      dateLimit.setMonth(now.getMonth() - 1);
+      startLimit = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate(), 0, 0, 0);
       break;
     case 'quarterly':
-      dateLimit.setMonth(now.getMonth() - 3);
+      startLimit = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate(), 0, 0, 0);
       break;
     case 'half-yearly':
-      dateLimit.setMonth(now.getMonth() - 6);
+      startLimit = new Date(now.getFullYear(), now.getMonth() - 6, now.getDate(), 0, 0, 0);
       break;
     case 'yearly':
-      dateLimit.setFullYear(now.getFullYear() - 1);
+      startLimit = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate(), 0, 0, 0);
+      break;
+    case 'all':
+      startLimit = new Date(0);
+      break;
+    case 'custom':
+      if (startDateParam) {
+        const [sy, sm, sd] = startDateParam.split('-').map(Number);
+        startLimit = new Date(sy, sm - 1, sd, 0, 0, 0);
+        if (endDateParam) {
+          const [ey, em, ed] = endDateParam.split('-').map(Number);
+          endLimit = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+        } else {
+          endLimit = new Date(sy, sm - 1, sd, 23, 59, 59, 999);
+        }
+      }
       break;
     default: // 'daily'
-      dateLimit.setHours(0, 0, 0, 0);
+      startLimit = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+      endLimit = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
   }
 
-  let filter = {
-    date: { gte: dateLimit }
+  const filter = {
+    date: { 
+      gte: startLimit,
+      lte: endLimit
+    }
   };
 
   if (department && department !== 'all') {
@@ -60,8 +80,14 @@ export async function GET(req) {
     const format = searchParams.get('format') || 'pdf';
     const timeframe = searchParams.get('timeframe') || 'weekly';
     const department = searchParams.get('department') || 'all';
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
 
-    const logs = await getFilteredLogs(timeframe, department);
+    const logs = await getFilteredLogs(timeframe, department, startDate, endDate);
+
+    const timeframeLabel = timeframe === 'custom' 
+      ? `CUSTOM (${startDate || 'Start'} to ${endDate || 'End'})`
+      : timeframe.toUpperCase();
 
     if (format === 'excel') {
       const workbook = new ExcelJS.Workbook();
@@ -71,7 +97,7 @@ export async function GET(req) {
       // Title Card
       worksheet.mergeCells('A1:H1');
       const titleCell = worksheet.getCell('A1');
-      titleCell.value = `Creative Completed Work Report (${timeframe.toUpperCase()})`;
+      titleCell.value = `Creative Completed Work Report (${timeframeLabel})`;
       titleCell.font = { bold: true, size: 14, color: { argb: 'FFFFFFFF' } };
       titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E1B4B' } };
       titleCell.alignment = { horizontal: 'center' };
@@ -88,7 +114,7 @@ export async function GET(req) {
       ];
 
       // Headers
-      const headers = ['#', 'Employee Name', 'Client', 'Project', 'Task Type', 'Topic', 'Hours Spent', 'Priority'];
+      const headers = ['#', 'Date', 'Employee Name', 'Client', 'Project', 'Task Type', 'Topic', 'Hours Spent'];
       worksheet.getRow(4).values = headers;
       worksheet.getRow(4).eachCell(cell => {
         cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -99,13 +125,13 @@ export async function GET(req) {
       logs.forEach((log, index) => {
         const row = worksheet.addRow([
           index + 1,
+          new Date(log.date).toLocaleDateString('en-IN'),
           log.user?.name || '—',
           log.client?.name || '—',
           log.project?.name || '—',
           log.taskType || '—',
           log.topic || '—',
-          Math.round((log.timeSpent / 60) * 10) / 10,
-          log.priority || '—'
+          Math.round((log.timeSpent / 60) * 10) / 10
         ]);
         if (index % 2 === 0) {
           row.eachCell(cell => {
@@ -119,14 +145,18 @@ export async function GET(req) {
       const buffer = await workbook.xlsx.writeBuffer();
 
       // Log report generation activity
-      await prisma.activity.create({
-        data: {
-          userId: userSession.id,
-          userLabel: userSession.name,
-          action: 'GENERATE_REPORT',
-          details: `Exported Excel productivity report (${timeframe}, dept: ${department})`
-        }
-      });
+      try {
+        await prisma.activity.create({
+          data: {
+            userId: userSession.id,
+            userLabel: userSession.name,
+            action: 'GENERATE_REPORT',
+            details: `Exported Excel productivity report (${timeframeLabel}, dept: ${department})`
+          }
+        });
+      } catch (actErr) {
+        console.warn('Activity log error:', actErr?.message);
+      }
 
       return new NextResponse(buffer, {
         headers: {
@@ -151,7 +181,7 @@ export async function GET(req) {
       doc.fillColor('#ffffff').fontSize(20).font('Helvetica-Bold')
          .text('🎨 Creative Productivity Platform', 50, 20);
       doc.fontSize(11).font('Helvetica')
-         .text(`Activity Work log Report — Timeframe: ${timeframe.toUpperCase()}`, 50, 50);
+         .text(`Activity Work log Report — ${timeframeLabel}`, 50, 50);
       doc.moveDown(3.5);
 
       // Metadata summary
@@ -167,8 +197,8 @@ export async function GET(req) {
         doc.fillColor('#1e1b4b').fontSize(12).font('Helvetica-Bold').text('Completed Work Ledger');
         doc.moveDown(0.5);
         
-        const cols = [30, 110, 80, 80, 80, 120];
-        const headers = ['#', 'Name', 'Client', 'Type', 'Hours', 'Topic'];
+        const cols = [25, 65, 100, 75, 75, 55, 105];
+        const headers = ['#', 'Date', 'Name', 'Client', 'Type', 'Hours', 'Topic'];
         let x = 50;
 
         // Render header
@@ -187,15 +217,16 @@ export async function GET(req) {
           
           doc.rect(50, doc.y, 500, 16).fill(idx % 2 === 0 ? '#f5f3ff' : '#ffffff');
           x = 50;
-          doc.fillColor('#333333').fontSize(8.5).font('Helvetica');
+          doc.fillColor('#333333').fontSize(8).font('Helvetica');
           
           const row = [
             idx + 1,
-            (log.user?.name || '').substring(0, 18),
-            (log.client?.name || '').substring(0, 15),
+            new Date(log.date).toLocaleDateString('en-IN'),
+            (log.user?.name || '').substring(0, 16),
+            (log.client?.name || '').substring(0, 12),
             log.taskType || '',
             `${Math.round((log.timeSpent / 60) * 10) / 10}h`,
-            (log.topic || '').substring(0, 22)
+            (log.topic || '').substring(0, 20)
           ];
 
           row.forEach((val, i) => {
@@ -212,14 +243,18 @@ export async function GET(req) {
     });
 
     // Log report generation activity
-    await prisma.activity.create({
-      data: {
-        userId: userSession.id,
-        userLabel: userSession.name,
-        action: 'GENERATE_REPORT',
-        details: `Exported PDF productivity report (${timeframe}, dept: ${department})`
-      }
-    });
+    try {
+      await prisma.activity.create({
+        data: {
+          userId: userSession.id,
+          userLabel: userSession.name,
+          action: 'GENERATE_REPORT',
+          details: `Exported PDF productivity report (${timeframeLabel}, dept: ${department})`
+        }
+      });
+    } catch (actErr) {
+      console.warn('Activity log error:', actErr?.message);
+    }
 
     const pdfBuffer = Buffer.concat(chunks);
     return new NextResponse(pdfBuffer, {
@@ -229,6 +264,7 @@ export async function GET(req) {
       }
     });
   } catch (err) {
+    console.error('[API /api/reports] Error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

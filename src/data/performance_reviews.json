@@ -1,0 +1,210 @@
+{
+  "147f1900-080c-4bff-b1d8-f18ff0f428ed": {
+    "current": {
+      "monthlyTarget": 60,
+      "ratings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "selfReflection": "",
+      "nextQuarterPlan": {
+        "goals": "",
+        "priorities": "",
+        "targets": "",
+        "improvementPlans": ""
+      },
+      "updatedAt": "2026-10-12T10:36:43.212Z",
+      "selfRatingSubmissionCount": 0,
+      "isSelfRatingLocked": false,
+      "monthTargets": {
+        "2026-10": 36,
+        "2026-01": 1,
+        "2026-02": 1,
+        "2026-03": 1,
+        "2026-04": 1,
+        "2026-11": 1,
+        "2026-12": 1
+      },
+      "managerRatings": {
+        "productivity": 4,
+        "quality": 5,
+        "consistency": 4,
+        "targetAchievement": 5
+      },
+      "adminRatings": {
+        "productivity": 4,
+        "quality": 5,
+        "consistency": 4,
+        "targetAchievement": 5
+      },
+      "managerFeedback": "Strong deliverable momentum this quarter.",
+      "adminFeedback": "Strong deliverable momentum this quarter.",
+      "managerRatedBy": "Super Admin (SUPER ADMIN)",
+      "managerRatedAt": "2026-10-12T09:52:49.160Z",
+      "adminRatedBy": "Super Admin (SUPER ADMIN)",
+      "adminRatedAt": "2026-10-12T09:52:49.160Z",
+      "headRatings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "headFeedback": "Executive review: Outstanding contribution.",
+      "headRatedBy": "Super Admin (SUPER ADMIN)",
+      "headRatedAt": "2026-10-12T09:52:49.160Z"
+    }
+  },
+  "e29634c2-c597-4d79-9297-feec7fdfe57d": {
+    "current": {
+      "monthlyTarget": 25,
+      "ratings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 4,
+        "targetAchievement": 5
+      },
+      "selfReflection": "",
+      "nextQuarterPlan": {
+        "goals": "Lead creative campaign production for key brand accounts.",
+        "priorities": "Motion graphics in After Effects, high-converting social ad creatives.",
+        "targets": "Maintain 35+ completed deliverables per month.",
+        "improvementPlans": "Upskill in 3D animation and reusable design systems."
+      },
+      "updatedAt": "2026-10-12T10:37:53.099Z",
+      "selfRatedAt": "2026-10-12T10:01:45.308Z",
+      "monthTargets": {
+        "2026-08": 48,
+        "2026-10": 35,
+        "2026-07": 49,
+        "2026-01": 1,
+        "2026-02": 1,
+        "2026-03": 1,
+        "2026-04": 1,
+        "2026-05": 1,
+        "2026-06": 25,
+        "2026-09": 25,
+        "2026-11": 1,
+        "2026-12": 1
+      },
+      "selfRatingSubmissionCount": 1,
+      "isSelfRatingLocked": false,
+      "managerRatings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "adminRatings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "managerFeedback": "Consistently exceptional creative deliverables and velocity.",
+      "adminFeedback": "Consistently exceptional creative deliverables and velocity.",
+      "managerRatedBy": "Vishwa Prasad P V (SUPER ADMIN)",
+      "managerRatedAt": "2026-10-12T10:31:44.863Z",
+      "adminRatedBy": "Vishwa Prasad P V (SUPER ADMIN)",
+      "adminRatedAt": "2026-10-12T10:31:44.863Z",
+      "headRatings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "headFeedback": "High leadership standard and dependable creative execution.",
+      "headRatedBy": "Vishwa Prasad P V (SUPER ADMIN)",
+      "headRatedAt": "2026-10-12T10:31:45.361Z"
+    }
+  },
+  "b770675b-0112-4bf4-917e-7e9c4f6e0963": {
+    "current": {
+      "monthlyTarget": 37,
+      "selfRatingSubmissionCount": 2,
+      "updatedAt": "2026-10-12T10:29:19.815Z",
+      "ratings": {
+        "productivity": 5,
+        "quality": 5,
+        "consistency": 5,
+        "targetAchievement": 5
+      },
+      "selfReflection": "",
+      "selfRatedAt": "2026-10-12T09:14:45.805Z",
+      "nextQuarterPlan": {
+        "goals": "",
+        "priorities": "",
+        "targets": "",
+        "improvementPlans": ""
+      },
+      "isSelfRatingLocked": false,
+      "monthTargets": {
+        "2026-10": 36
+      }
+    }
+  },
+  "56c571da-7ca8-4623-b0af-7f7e4166524a": {
+    "current": {
+      "monthlyTarget": 23,
+      "selfRatingSubmissionCount": 2,
+      "updatedAt": "2026-10-12T13:19:58.406Z",
+      "isSelfRatingLocked": false,
+      "monthTargets": {
+        "2026-10": 36
+      },
+      "nextQuarterPlan": {
+        "goals": "Complete all assigned video editing projects on time, maintain good quality, and create engaging Reels",
+        "priorities": "Focus on motion graphics, animations, sound effects, and improving editing efficiency.",
+        "targets": "Aim to complete video deliverables on time while maintaining high quality and consistency.",
+        "improvementPlans": "Improve my After Effects skills, learn advanced motion graphics, explore AI video tools, and reduce revision time."
+      },
+      "ratings": {
+        "productivity": 4,
+        "quality": 4,
+        "consistency": 4,
+        "targetAchievement": 5
+      },
+      "selfReflection": "I have improved my creativity, editing skills, and work speed while maintaining good quality. \nI want to learn more about motion graphics and animation, improve my editing speed, and create better videos.",
+      "selfRatedAt": "2026-10-12T13:19:58.406Z"
+    }
+  },
+  "53fe93df-9e6a-422d-807e-fd5f22bbf183": {
+    "current": {
+      "monthlyTarget": 100,
+      "selfRatingSubmissionCount": 0,
+      "updatedAt": "2026-10-12T12:44:00.848Z",
+      "isSelfRatingLocked": false,
+      "monthTargets": {
+        "2026-10": 40,
+        "2026-09": 30
+      }
+    }
+  },
+  "_global": {
+    "defaultMonthlyTarget": 25,
+    "ecosystemMonthTargets": {
+      "2026-10": 36
+    },
+    "updatedAt": "2026-10-12T10:29:19.815Z",
+    "updatedBy": "Vishwa Prasad P V (SUPER ADMIN)"
+  },
+  "d55db6fd-de2e-43a1-b8d7-569b842dbb27": {
+    "current": {
+      "monthlyTarget": 25,
+      "monthTargets": {
+        "2026-10": 45,
+        "2026-11": 42
+      },
+      "updatedAt": "2026-10-12T15:14:52.281Z",
+      "selfRatingSubmissionCount": 0,
+      "nextQuarterPlan": {
+        "goals": "The primary goal for October–December is to maintain consistent delivery while achieving a noticeable improvement in creative quality, planning, turnaround time, brand differentiation, and overall production efficiency.",
+        "priorities": "Improve advance planning, production scheduling, creative experimentation, and turnaround efficiency to further increase output without compromising quality.",
+        "targets": "1. Improve Creative Quality\nDevelop stronger visual concepts, layouts, thumbnails, social media creatives, and campaign assets while maintaining individual brand identities.\n2. Better Planning & Execution\nPlan deliverables and shoots earlier to reduce last-minute production pressure and improve turnaround time.\n3. Strengthen Brand Consistency\nMaintain clearly differentiated visual styles across PayRupik, PocketMitra, RupiTap, SMB, FairDebt, MindBlink, TradeUCare, Jai Finance, and Arthavya.\n4. Improve Shoot Planning\nPrepare concepts, references, storyboards, shot requirements, and production plans in advance to make shoots more efficient.\n5. Increase Creative Experimentation\nExplore new visual treatments, AI-assisted creative workflows, motion concepts, reel formats, thumbnails, and campaign ideas.\n6. Improve Workflow Efficiency\nCreate reusable design systems, templates, and organized asset libraries for recurring requirements while ensuring that creatives do not become repetitive.",
+        "improvementPlans": ""
+      },
+      "isSelfRatingLocked": false
+    }
+  }
+}

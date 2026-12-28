@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
+import { ThemeToggle } from '@/components/ThemeProvider';
 import { 
   Settings, 
   User, 
@@ -11,7 +12,8 @@ import {
   Lock, 
   Camera, 
   CheckCircle, 
-  AlertCircle 
+  AlertCircle,
+  SunMoon
 } from 'lucide-react';
 
 export default function ProfileSettings() {
@@ -194,6 +196,17 @@ export default function ProfileSettings() {
                   <p className="text-xs text-[var(--text-muted)]">Upload a new avatar. Larger images will be resized automatically.</p>
                   <p className="text-[10px] text-[var(--text-muted)] mt-1 font-semibold uppercase tracking-wider">Department: {user?.department || 'N/A'}</p>
                 </div>
+              </div>
+
+              {/* Appearance / Theme Preference */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--glass-border)] pb-8">
+                <div>
+                  <h4 className="text-xs font-bold text-[var(--primary)] uppercase tracking-wider flex items-center gap-2 mb-1">
+                    <SunMoon className="w-4 h-4" /> Appearance
+                  </h4>
+                  <p className="text-xs text-[var(--text-muted)]">Choose between Light Mode and Dark Mode across the workspace.</p>
+                </div>
+                <ThemeToggle variant="segmented" className="w-full sm:w-52" />
               </div>
 
               {/* Personal Details */}

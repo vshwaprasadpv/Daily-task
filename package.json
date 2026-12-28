@@ -10,7 +10,9 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "@prisma/client": "^5.22.0",
+    "@vercel/blob": "^3.0.1",
     "archiver": "^8.0.0",
     "bcryptjs": "^3.0.3",
     "exceljs": "^3.4.0",

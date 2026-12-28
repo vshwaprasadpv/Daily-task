@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { put } from '@vercel/blob';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 
@@ -19,28 +20,35 @@ export async function POST(req) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
     }
 
+    const timestamp = Date.now();
+    const safeName = (file.name || 'upload.bin').replace(/[^a-zA-Z0-9.-]/g, '_');
+    const filename = `${timestamp}_${safeName}`;
+
+    // Use Vercel Blob when configured (production & cloud deployments)
+    if (process.env.BLOB_READ_WRITE_TOKEN) {
+      const blob = await put(`uploads/${filename}`, file, {
+        access: 'public',
+        contentType: file.type || 'application/octet-stream',
+      });
+      return NextResponse.json({ success: true, url: blob.url });
+    }
+
+    if (process.env.VERCEL) {
+      return NextResponse.json(
+        { error: 'Cloud storage is not configured (missing BLOB_READ_WRITE_TOKEN).' },
+        { status: 500 }
+      );
+    }
+
+    // Local development fallback: save inside public/uploads folder
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-
-    // Save path inside public/uploads folder
     const uploadDir = join(process.cwd(), 'public', 'uploads');
-    
-    // Ensure upload directory exists
     await mkdir(uploadDir, { recursive: true });
-
-    // Generate unique name
-    const timestamp = Date.now();
-    const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-    const filename = `${timestamp}_${safeName}`;
     const filePath = join(uploadDir, filename);
-
-    // Write file to disk
     await writeFile(filePath, buffer);
-    console.log(`✅ File saved successfully: ${filePath}`);
 
-    // Return the relative public path
-    const url = `/uploads/${filename}`;
-    return NextResponse.json({ success: true, url });
+    return NextResponse.json({ success: true, url: `/uploads/${filename}` });
   } catch (err) {
     console.error('File upload error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });

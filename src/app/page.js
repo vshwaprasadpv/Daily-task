@@ -20,7 +20,9 @@ import {
   Download,
   Link as LinkIcon,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Calendar,
+  CalendarDays
 } from 'lucide-react';
 
 export default function UserDashboard() {
@@ -31,6 +33,11 @@ export default function UserDashboard() {
   const [filteredProjects, setFilteredProjects] = useState([]);
   const [workLogs, setWorkLogs] = useState([]);
   const [okrs, setOkrs] = useState([]);
+  const [targetData, setTargetData] = useState({
+    baseMonthlyTarget: 25,
+    monthTargets: {},
+    ecosystemMonthTargets: {}
+  });
   
   // Search, Month & Pagination State
   const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -150,6 +157,21 @@ export default function UserDashboard() {
       const oRes = await fetch(`/api/okrs?userId=${userId}`);
       const oData = await oRes.json();
       setOkrs(Array.isArray(oData) ? oData : []);
+
+      // Monthly Targets & Ecosystem Sync
+      try {
+        const tRes = await fetch(`/api/performance-review?userId=${userId}`);
+        if (tRes.ok) {
+          const tData = await tRes.json();
+          setTargetData({
+            baseMonthlyTarget: Number(tData.review?.monthlyTarget) || Number(tData.globalEcosystem?.defaultMonthlyTarget) || 25,
+            monthTargets: tData.review?.monthTargets || {},
+            ecosystemMonthTargets: tData.globalEcosystem?.ecosystemMonthTargets || {}
+          });
+        }
+      } catch (tErr) {
+        console.warn('Failed to load user targets:', tErr);
+      }
     } catch (err) {
       console.error('Data fetching failed:', err);
     }
@@ -164,6 +186,17 @@ export default function UserDashboard() {
     const sessionUser = JSON.parse(storedUser);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setUser(sessionUser);
+
+    // Sync live role & details from /api/auth/me
+    fetch('/api/auth/me')
+      .then(res => res.ok ? res.json() : null)
+      .then(freshUser => {
+        if (freshUser && freshUser.id) {
+          setUser(freshUser);
+          localStorage.setItem('user', JSON.stringify(freshUser));
+        }
+      })
+      .catch(() => {});
 
     // Fetch initial setup lists
     fetchData(sessionUser.id);
@@ -258,29 +291,93 @@ export default function UserDashboard() {
     }
   };
 
-  // Generate month options from workLogs
+  // Generate all 12 month options for the year (plus any historical years in workLogs)
   const monthOptions = useMemo(() => {
     const options = new Map();
     
-    // Add current month by default
-    const now = new Date();
-    const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const currentMonthLabel = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    options.set(currentMonthKey, currentMonthLabel);
+    // Always include all 12 calendar months for 2026
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
     
-    // Add months from workLogs
+    months.forEach((name, idx) => {
+      const mNum = String(idx + 1).padStart(2, '0');
+      const key = `2026-${mNum}`;
+      options.set(key, `${name} 2026`);
+    });
+    
+    // Also include any months from workLogs if from another year
     workLogs.forEach(log => {
       if (log.date) {
         const d = new Date(log.date);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-        options.set(key, label);
+        if (!options.has(key)) {
+          const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+          options.set(key, label);
+        }
       }
     });
     
-    // Convert to sorted array
-    return Array.from(options.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+    // Sort chronologically across the 12 months (Jan to Dec)
+    return Array.from(options.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [workLogs]);
+
+  // Count of logs per month for quick badge indicators
+  const monthCounts = useMemo(() => {
+    const counts = {};
+    workLogs.forEach(log => {
+      if (log.date) {
+        const d = new Date(log.date);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [workLogs]);
+
+  // Helper to match dates against search queries in all standard formats
+  const matchesDate = (dateVal, query) => {
+    if (!dateVal || !query) return false;
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return false;
+    const q = query.toLowerCase().trim();
+
+    const day = String(d.getDate()).padStart(2, '0');
+    const singleDay = String(d.getDate());
+    const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+    const singleMonthNum = String(d.getMonth() + 1);
+    const year = String(d.getFullYear());
+
+    const monthLong = d.toLocaleDateString('en-US', { month: 'long' }).toLowerCase();
+    const monthShort = d.toLocaleDateString('en-US', { month: 'short' }).toLowerCase();
+    const weekdayLong = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    const weekdayShort = d.toLocaleDateString('en-US', { weekday: 'short' }).toLowerCase();
+
+    const variations = [
+      String(dateVal).toLowerCase(),
+      `${day}/${monthNum}/${year}`,
+      `${day}-${monthNum}-${year}`,
+      `${singleDay}/${singleMonthNum}/${year}`,
+      `${singleDay}-${singleMonthNum}-${year}`,
+      `${year}-${monthNum}-${day}`,
+      `${day} ${monthLong} ${year}`,
+      `${day} ${monthShort} ${year}`,
+      `${singleDay} ${monthLong} ${year}`,
+      `${singleDay} ${monthShort} ${year}`,
+      `${monthLong} ${singleDay}`,
+      `${monthShort} ${singleDay}`,
+      `${monthLong} ${year}`,
+      `${monthShort} ${year}`,
+      `${monthLong}`,
+      `${monthShort}`,
+      `${weekdayLong}`,
+      `${weekdayShort}`,
+      year
+    ];
+
+    return variations.some(v => v.includes(q) || q.includes(v));
+  };
 
   // Filter logs by selected month first
   const monthlyLogs = useMemo(() => {
@@ -292,17 +389,23 @@ export default function UserDashboard() {
     });
   }, [workLogs, selectedMonth]);
 
-  // Filter work logs by search query (topic/client/project/taskType)
+  // Filter work logs by search query across ALL dates & historical logs
   const filteredLogs = useMemo(() => {
     if (!searchQuery.trim()) return monthlyLogs;
     const query = searchQuery.toLowerCase().trim();
-    return monthlyLogs.filter(log => 
+    
+    // When searching, search across ALL work logs (all dates/months)
+    return workLogs.filter(log => 
+      matchesDate(log.date, query) ||
       (log.topic && log.topic.toLowerCase().includes(query)) ||
       (log.client?.name && log.client.name.toLowerCase().includes(query)) ||
       (log.project?.name && log.project.name.toLowerCase().includes(query)) ||
-      (log.taskType && log.taskType.toLowerCase().includes(query))
+      (log.taskType && log.taskType.toLowerCase().includes(query)) ||
+      (log.description && log.description.toLowerCase().includes(query)) ||
+      (log.notes && log.notes.toLowerCase().includes(query)) ||
+      (log.priority && log.priority.toLowerCase().includes(query))
     );
-  }, [monthlyLogs, searchQuery]);
+  }, [monthlyLogs, workLogs, searchQuery]);
 
   // Sliced logs for dashboard table pagination
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -329,6 +432,25 @@ export default function UserDashboard() {
       ? Math.round(okrsInMonth.reduce((acc, o) => acc + o.progress, 0) / okrsInMonth.length)
       : 0;
   }, [okrs, selectedMonth]);
+
+  // Assigned Monthly Target from Unified Ecosystem
+  const currentAssignedTarget = useMemo(() => {
+    if (selectedMonth === 'all') {
+      return targetData.baseMonthlyTarget || 25;
+    }
+    if (targetData.monthTargets?.[selectedMonth] !== undefined) {
+      return Number(targetData.monthTargets[selectedMonth]);
+    }
+    if (targetData.ecosystemMonthTargets?.[selectedMonth] !== undefined) {
+      return Number(targetData.ecosystemMonthTargets[selectedMonth]);
+    }
+    return targetData.baseMonthlyTarget || 25;
+  }, [selectedMonth, targetData]);
+
+  const targetAchievementRate = useMemo(() => {
+    if (!currentAssignedTarget || currentAssignedTarget <= 0) return 0;
+    return Math.round((monthlyLogs.length / currentAssignedTarget) * 100);
+  }, [monthlyLogs.length, currentAssignedTarget]);
 
   const taskTypes = [
     'Reel', 'Carousel', 'Static Post', 'Long Video', 'Short Video',
@@ -383,19 +505,55 @@ export default function UserDashboard() {
           </div>
 
           {/* Quick Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-2xl glass-panel relative overflow-hidden bg-[var(--glass-bg)] border-[var(--glass-border)] group hover:border-[rgba(251,191,36,0.3)] transition-all">
-              <Clock className="w-8 h-8 text-[var(--warning)] mb-3 group-hover:scale-110 transition-all duration-300" />
-              <p className="text-2xl font-black text-white">{Math.round(totalCompletedHours * 10) / 10}h</p>
-              <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-wider mt-1">Total Effort Logged ({selectedMonth === 'all' ? 'All Time' : 'Selected Month'})</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {/* Card 1: Monthly Target & Deliverables */}
+            <div className="p-6 rounded-2xl glass-panel relative overflow-hidden bg-[var(--glass-bg)] border-[var(--glass-border)] group hover:border-[rgba(168,85,247,0.3)] transition-all">
+              <div className="flex items-center justify-between mb-3">
+                <Target className="w-8 h-8 text-purple-400 group-hover:scale-110 transition-all duration-300" />
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                  targetAchievementRate >= 100 
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
+                    : targetAchievementRate >= 75
+                      ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                      : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                }`}>
+                  {targetAchievementRate}% Achieved
+                </span>
+              </div>
+              <p className="text-2xl font-black text-white">
+                {monthlyLogs.length} <span className="text-sm font-semibold text-[var(--text-muted)]">/ {currentAssignedTarget}</span>
+              </p>
+              <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-wider mt-1">
+                Monthly Target & Deliverables ({selectedMonth === 'all' ? 'All Time' : selectedMonth})
+              </p>
+              {/* Progress bar */}
+              <div className="w-full h-1.5 bg-white/5 rounded-full mt-3 overflow-hidden">
+                <div 
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    targetAchievementRate >= 100 ? 'bg-emerald-400' : 'bg-gradient-to-r from-purple-500 to-indigo-500'
+                  }`}
+                  style={{ width: `${Math.min(targetAchievementRate, 100)}%` }}
+                />
+              </div>
             </div>
+
+            {/* Card 2: Completed Submissions */}
             <div className="p-6 rounded-2xl glass-panel relative overflow-hidden bg-[var(--glass-bg)] border-[var(--glass-border)] group hover:border-[rgba(34,197,94,0.3)] transition-all">
               <FileCheck className="w-8 h-8 text-[var(--success)] mb-3 group-hover:scale-110 transition-all duration-300" />
               <p className="text-2xl font-black text-white">{monthlyLogs.length}</p>
               <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-wider mt-1">Completed Submissions ({selectedMonth === 'all' ? 'All Time' : 'Selected Month'})</p>
             </div>
+
+            {/* Card 3: Total Effort Logged */}
+            <div className="p-6 rounded-2xl glass-panel relative overflow-hidden bg-[var(--glass-bg)] border-[var(--glass-border)] group hover:border-[rgba(251,191,36,0.3)] transition-all">
+              <Clock className="w-8 h-8 text-[var(--warning)] mb-3 group-hover:scale-110 transition-all duration-300" />
+              <p className="text-2xl font-black text-white">{Math.round(totalCompletedHours * 10) / 10}h</p>
+              <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-wider mt-1">Total Effort Logged ({selectedMonth === 'all' ? 'All Time' : 'Selected Month'})</p>
+            </div>
+
+            {/* Card 4: Active OKR Progress */}
             <div className="p-6 rounded-2xl glass-panel relative overflow-hidden bg-[var(--glass-bg)] border-[var(--glass-border)] group hover:border-[rgba(99,102,241,0.3)] transition-all">
-              <Target className="w-8 h-8 text-[var(--primary-light)] mb-3 group-hover:scale-110 transition-all duration-300" />
+              <TrendingUp className="w-8 h-8 text-[var(--primary-light)] mb-3 group-hover:scale-110 transition-all duration-300" />
               <p className="text-2xl font-black text-white">{activeOkrProgress}%</p>
               <p className="text-[10px] text-[var(--text-muted)] font-semibold uppercase tracking-wider mt-1">Active OKR Progress ({selectedMonth === 'all' ? 'All Time' : 'Selected Month'})</p>
             </div>
@@ -732,22 +890,153 @@ export default function UserDashboard() {
             {/* Submitted log sheet list */}
             <div className="lg:col-span-3 space-y-6">
               <div className="p-6 rounded-2xl glass-panel bg-[var(--glass-bg)] border-[var(--glass-border)]">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-5 h-5 text-[var(--success)]" />
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wider">Work Log History</h3>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider">Work Log History</h3>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300">
+                          {filteredLogs.length} Logged
+                        </span>
+                      </div>
+                      {searchQuery.trim() ? (
+                        <p className="text-[10px] text-[var(--primary-light)] font-medium flex items-center gap-1.5 mt-0.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary-light)] animate-pulse"></span>
+                          Searching all dates & history ({filteredLogs.length} found)
+                        </p>
+                      ) : (
+                        <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                          Showing logs for {selectedMonth === 'all' ? 'All Time' : monthOptions.find(([k]) => k === selectedMonth)?.[1] || selectedMonth}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   
-                  {/* Search Input Bar */}
-                  <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)] animate-pulse" />
-                    <input 
-                      type="text" 
-                      placeholder="Search topic, client or project..." 
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-[rgba(255,255,255,0.03)] border border-[var(--glass-border)] rounded-xl py-1.5 pl-9 pr-4 text-xs text-white focus:outline-none focus:border-[var(--primary-light)] placeholder-[rgba(255,255,255,0.2)]"
-                    />
+                  {/* Right Controls: Month Selector Dropdown + Search Input Bar */}
+                  <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+                    {/* Month Dropdown in Header */}
+                    <div className="relative min-w-[160px]">
+                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-indigo-400 pointer-events-none" />
+                      <select
+                        value={selectedMonth}
+                        onChange={(e) => setSelectedMonth(e.target.value)}
+                        className="w-full bg-[#111127] border border-[var(--glass-border)] rounded-xl py-1.5 pl-8 pr-4 text-xs font-semibold text-white focus:outline-none focus:border-[var(--primary-light)] cursor-pointer hover:bg-[#181835] transition-all"
+                      >
+                        <option value="all">All Months ({workLogs.length})</option>
+                        {monthOptions.map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label} ({monthCounts[key] || 0})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Search Input Bar with All-Dates & Clear capability */}
+                    <div className="relative w-full sm:w-72">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <input 
+                        type="text" 
+                        placeholder="Search date, topic, client or project (All dates)..." 
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full bg-[rgba(255,255,255,0.03)] border border-[var(--glass-border)] rounded-xl py-1.5 pl-9 pr-8 text-xs text-white focus:outline-none focus:border-[var(--primary-light)] placeholder-[rgba(255,255,255,0.25)] transition-all"
+                      />
+                      {searchQuery && (
+                        <button 
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-white p-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                          title="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Horizontal Scrollable Month Filter Pills Bar */}
+                <div className="mb-5 space-y-2.5">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10 border-b border-[var(--glass-border)]">
+                    {/* All Months Pill */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMonth('all')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border flex items-center gap-2 cursor-pointer ${
+                        selectedMonth === 'all'
+                          ? 'bg-indigo-600/25 border-indigo-500 text-white shadow-md shadow-indigo-500/10'
+                          : 'bg-[rgba(255,255,255,0.03)] border-[var(--glass-border)] text-gray-400 hover:text-white hover:border-gray-600'
+                      }`}
+                    >
+                      <CalendarDays className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>All Months</span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                        selectedMonth === 'all' ? 'bg-indigo-500/40 text-white' : 'bg-white/10 text-gray-400'
+                      }`}>
+                        {workLogs.length}
+                      </span>
+                    </button>
+
+                    {/* Individual Month Pills */}
+                    {monthOptions.map(([key, label]) => {
+                      const count = monthCounts[key] || 0;
+                      const isSelected = selectedMonth === key;
+                      const [y, m] = key.split('-');
+                      const shortName = new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setSelectedMonth(key)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all border flex items-center gap-2 cursor-pointer ${
+                            isSelected
+                              ? 'bg-indigo-600/25 border-indigo-500 text-white shadow-md shadow-indigo-500/10'
+                              : 'bg-[rgba(255,255,255,0.03)] border-[var(--glass-border)] text-gray-400 hover:text-white hover:border-gray-600'
+                          }`}
+                        >
+                          <span>{shortName}</span>
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                            isSelected 
+                              ? 'bg-indigo-500/40 text-white' 
+                              : (count > 0 ? 'bg-white/10 text-gray-300' : 'bg-white/5 text-gray-500')
+                          }`}>
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Selected Month Quick Stats Summary Strip */}
+                  <div className="flex items-center justify-between flex-wrap gap-2 text-xs py-1 px-3 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[var(--glass-border)]">
+                    <div className="flex items-center gap-4 flex-wrap">
+                      <span className="text-[var(--text-muted)] text-[11px]">
+                        Period: <strong className="text-white">{selectedMonth === 'all' ? 'All Months' : monthOptions.find(([k]) => k === selectedMonth)?.[1] || selectedMonth}</strong>
+                      </span>
+                      <span className="text-[var(--text-muted)] text-[11px]">
+                        Deliverables: <strong className="text-white">{monthlyLogs.length} completed</strong>
+                      </span>
+                      <span className="text-[var(--text-muted)] text-[11px]">
+                        Effort: <strong className="text-white">{Math.round(totalCompletedHours * 10) / 10} hrs</strong>
+                      </span>
+                      {selectedMonth !== 'all' && (
+                        <span className="text-[var(--text-muted)] text-[11px]">
+                          Target: <strong className="text-white">{currentAssignedTarget}</strong> (Achieved: <strong className={targetAchievementRate >= 100 ? 'text-emerald-400' : 'text-indigo-300'}>{targetAchievementRate}%</strong>)
+                        </span>
+                      )}
+                    </div>
+
+                    {selectedMonth !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMonth('all')}
+                        className="text-[11px] text-indigo-400 hover:text-indigo-300 font-semibold underline cursor-pointer"
+                      >
+                        Reset to All Months
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -766,7 +1055,25 @@ export default function UserDashboard() {
                     <tbody className="divide-y divide-[var(--glass-border)]">
                       {paginatedLogs.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="text-center p-8 text-[var(--text-muted)]">No logs match your search query. Try another keyword!</td>
+                          <td colSpan={6} className="text-center p-8 text-[var(--text-muted)]">
+                            <div className="flex flex-col items-center justify-center gap-2 py-4">
+                              <Calendar className="w-8 h-8 text-gray-500/40" />
+                              <p className="text-xs font-semibold text-gray-300">
+                                {searchQuery.trim() 
+                                  ? 'No logs match your search query.' 
+                                  : `No work logs recorded for ${selectedMonth === 'all' ? 'All Months' : (monthOptions.find(([k]) => k === selectedMonth)?.[1] || selectedMonth)} yet.`}
+                              </p>
+                              {selectedMonth !== 'all' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMonth('all')}
+                                  className="mt-1 text-xs font-bold text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+                                >
+                                  View All Months ({workLogs.length} logs) →
+                                </button>
+                              )}
+                            </div>
+                          </td>
                         </tr>
                       ) : (
                         paginatedLogs.map(log => (

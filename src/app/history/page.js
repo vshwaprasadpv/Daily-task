@@ -173,12 +173,57 @@ function WorkHistoryContent() {
       if (departmentFilter !== 'all') result = result.filter(l => (l.user?.department || 'Unassigned') === departmentFilter);
     }
 
-    // Search query (fuzzy match across text fields)
+    // Helper to match dates against search queries in all standard formats
+    const matchesDate = (dateVal, query) => {
+      if (!dateVal || !query) return false;
+      const d = new Date(dateVal);
+      if (isNaN(d.getTime())) return false;
+      const q = query.toLowerCase().trim();
+
+      const day = String(d.getDate()).padStart(2, '0');
+      const singleDay = String(d.getDate());
+      const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+      const singleMonthNum = String(d.getMonth() + 1);
+      const year = String(d.getFullYear());
+
+      const monthLong = d.toLocaleDateString('en-US', { month: 'long' }).toLowerCase();
+      const monthShort = d.toLocaleDateString('en-US', { month: 'short' }).toLowerCase();
+      const weekdayLong = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      const weekdayShort = d.toLocaleDateString('en-US', { weekday: 'short' }).toLowerCase();
+
+      const variations = [
+        String(dateVal).toLowerCase(),
+        `${day}/${monthNum}/${year}`,
+        `${day}-${monthNum}-${year}`,
+        `${singleDay}/${singleMonthNum}/${year}`,
+        `${singleDay}-${singleMonthNum}-${year}`,
+        `${year}-${monthNum}-${day}`,
+        `${day} ${monthLong} ${year}`,
+        `${day} ${monthShort} ${year}`,
+        `${singleDay} ${monthLong} ${year}`,
+        `${singleDay} ${monthShort} ${year}`,
+        `${monthLong} ${singleDay}`,
+        `${monthShort} ${singleDay}`,
+        `${monthLong} ${year}`,
+        `${monthShort} ${year}`,
+        `${monthLong}`,
+        `${monthShort}`,
+        `${weekdayLong}`,
+        `${weekdayShort}`,
+        year
+      ];
+
+      return variations.some(v => v.includes(q) || q.includes(v));
+    };
+
+    // Search query (fuzzy match across date, topic, description, client, project, user, notes)
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.toLowerCase().trim();
       result = result.filter(log => 
+        matchesDate(log.date, q) ||
         (log.topic || '').toLowerCase().includes(q) ||
         (log.description || '').toLowerCase().includes(q) ||
+        (log.notes || '').toLowerCase().includes(q) ||
         (log.client?.name || '').toLowerCase().includes(q) ||
         (log.project?.name || '').toLowerCase().includes(q) ||
         (log.taskType || '').toLowerCase().includes(q) ||

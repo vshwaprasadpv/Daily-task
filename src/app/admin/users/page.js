@@ -12,7 +12,8 @@ import {
   AlertCircle,
   CheckCircle,
   X,
-  Search
+  Search,
+  BarChart2
 } from 'lucide-react';
 import { useMemo } from 'react';
 
@@ -322,6 +323,14 @@ export default function AdminUsers() {
                         </td>
                         <td className="p-4 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            <button 
+                              onClick={() => router.push(`/reports?userId=${emp.id}`)}
+                              className="bg-[rgba(99,102,241,0.1)] hover:bg-[var(--primary)] text-[var(--primary-light)] hover:text-white border border-[var(--primary)] text-[10px] font-bold px-2.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                              title="View Performance Report"
+                            >
+                              <BarChart2 className="w-3 h-3" />
+                              <span>Report</span>
+                            </button>
                             <button 
                               onClick={() => handleOpenEdit(emp)}
                               className="bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.08)] border border-[var(--glass-border)] text-white text-[10px] font-bold px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"

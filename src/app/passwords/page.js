@@ -128,10 +128,10 @@ export default function PasswordVault() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-main)]">
+    <div className="flex min-h-screen bg-[var(--bg-primary)]">
       <Sidebar />
       
-      <main className="flex-1 p-8 overflow-y-auto">
+      <main className="flex-1 p-4 pt-16 sm:p-6 sm:pt-16 lg:p-8 lg:pt-8 overflow-y-auto overflow-x-hidden">
         <header className="mb-8">
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <Lock className="w-6 h-6 text-[var(--primary)]" />
@@ -149,7 +149,7 @@ export default function PasswordVault() {
             <p className="text-[var(--text-muted)]">You currently do not have access to any shared credentials.</p>
           </div>
         ) : (
-          <div className="glass-panel rounded-xl border border-[var(--glass-border)] overflow-hidden">
+          <div className="glass-panel rounded-xl border border-[var(--glass-border)] overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[var(--glass-border)] bg-[rgba(255,255,255,0.02)]">

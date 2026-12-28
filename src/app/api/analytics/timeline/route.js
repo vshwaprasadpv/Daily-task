@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import fs from 'fs';
-import path from 'path';
+import { getHolidays } from '@/lib/appDataStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,15 +43,7 @@ export async function GET(req) {
     });
 
     // Load office holidays list
-    const holidaysFilePath = path.join(process.cwd(), 'src/data/holidays.json');
-    let holidays = [];
-    try {
-      if (fs.existsSync(holidaysFilePath)) {
-        holidays = JSON.parse(fs.readFileSync(holidaysFilePath, 'utf8'));
-      }
-    } catch (err) {
-      console.error('Failed to load holidays list:', err);
-    }
+    const holidays = await getHolidays();
 
     // We want to generate a solid 30-day array so days with 0 hours are included
     const timeline = [];

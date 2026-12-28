@@ -59,10 +59,10 @@
 
 | Variable | Value |
 |----------|-------|
-| `DATABASE_URL` | `postgresql://neondb_owner:npg_yFuHdJ3nAC6X@ep-wild-star-ay1793sk-pooler.c-5.us-east-2.aws.neon.tech/neondb?channel_binding=require&sslmode=require` |
-| `DATABASE_URL_UNPOOLED` | `postgresql://neondb_owner:npg_yFuHdJ3nAC6X@ep-wild-star-ay1793sk.c-5.us-east-2.aws.neon.tech/neondb?channel_binding=require&sslmode=require` |
-| `JWT_SECRET` | `creative-team-productivity-secret-key-2026` |
-| `NEXTAUTH_SECRET` | `creative-team-productivity-secret-key-2026` |
+| `DATABASE_URL` | `<YOUR_NEON_POOLED_DATABASE_URL>` |
+| `DATABASE_URL_UNPOOLED` | `<YOUR_NEON_UNPOOLED_DATABASE_URL>` |
+| `JWT_SECRET` | `<YOUR_JWT_SECRET>` |
+| `NEXTAUTH_SECRET` | `<YOUR_NEXTAUTH_SECRET>` |
 
 5. Click **Save** for each variable
 6. Vercel will automatically redeploy
@@ -72,8 +72,8 @@
 ## 🔐 Database Credentials
 
 - **Database**: neondb
-- **Host**: ep-wild-star-ay1793sk-pooler.c-5.us-east-2.aws.neon.tech (pooled)
-- **User**: neondb_owner
+- **Host**: `<YOUR_NEON_HOST>` (pooled)
+- **User**: `<YOUR_NEON_USER>`
 - **Region**: us-east-2
 - **Connection Type**: PgBouncer (pooled for serverless)
 - **Status**: ✅ Ready

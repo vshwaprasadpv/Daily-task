@@ -1,3 +1,11 @@
 {
-  "framework": "nextjs"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "schedules": {
+    "hourly-backup": {
+      "schedule": "0 * * * *",
+      "path": "/api/cron/backup",
+      "requestMethod": "GET"
+    }
+  }
 }

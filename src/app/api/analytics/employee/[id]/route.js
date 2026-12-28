@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import fs from 'fs';
-import path from 'path';
+import { getHolidays } from '@/lib/appDataStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,23 +12,54 @@ export async function GET(req, { params }) {
 
     const { id } = await params;
 
-    // Security: Only allow users to view their own, unless admin
-    if (userSession.id !== id && !['SUPER_ADMIN', 'ADMIN'].includes(userSession.role)) {
+    // Security: Only allow users to view their own, unless admin/team lead
+    if (userSession.id !== id && !['SUPER_ADMIN', 'ADMIN', 'TEAM_LEAD'].includes(userSession.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const { searchParams } = new URL(req.url);
     const timeframe = searchParams.get('timeframe') || 'month';
+    const startDateParam = searchParams.get('startDate');
+    const endDateParam = searchParams.get('endDate');
 
-    // Get time boundaries
     const now = new Date();
-    const startOfToday = new Date(now.setHours(0, 0, 0, 0));
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() - now.getDay());
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfQuarter = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1);
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
-    
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    let filterStart = new Date(0);
+    let filterEnd = new Date(now.getFullYear() + 1, 11, 31, 23, 59, 59, 999);
+
+    if (timeframe === 'today') {
+      filterStart = startOfToday;
+      filterEnd = endOfToday;
+    } else if (timeframe === 'week') {
+      const dayOfWeek = now.getDay();
+      filterStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek, 0, 0, 0, 0);
+      filterEnd = endOfToday;
+    } else if (timeframe === 'month') {
+      filterStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      filterEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    } else if (timeframe === 'quarter') {
+      const qMonth = Math.floor(now.getMonth() / 3) * 3;
+      filterStart = new Date(now.getFullYear(), qMonth, 1, 0, 0, 0, 0);
+      filterEnd = endOfToday;
+    } else if (timeframe === 'year') {
+      filterStart = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+      filterEnd = endOfToday;
+    } else if (timeframe === 'custom' && startDateParam) {
+      const [sy, sm, sd] = startDateParam.split('-').map(Number);
+      filterStart = new Date(sy, sm - 1, sd, 0, 0, 0, 0);
+      if (endDateParam) {
+        const [ey, em, ed] = endDateParam.split('-').map(Number);
+        filterEnd = new Date(ey, em - 1, ed, 23, 59, 59, 999);
+      } else {
+        filterEnd = new Date(sy, sm - 1, sd, 23, 59, 59, 999);
+      }
+    } else if (timeframe === 'all') {
+      filterStart = new Date(0);
+      filterEnd = new Date(now.getFullYear() + 1, 11, 31, 23, 59, 59, 999);
+    }
+
     // Fetch user's data
     const workLogs = await prisma.workLog.findMany({
       where: { userId: id },
@@ -42,7 +72,7 @@ export async function GET(req, { params }) {
       include: { keyResults: true }
     });
 
-    // Compute Metrics
+    // Compute Metrics based on filterStart & filterEnd
     let tasksToday = 0;
     let tasksThisWeek = 0;
     let tasksThisMonth = 0;
@@ -51,82 +81,94 @@ export async function GET(req, { params }) {
     const taskTypeDistribution = {};
     const clientDistribution = {};
     const projectDistribution = {};
-    
-    // Group by Date for timeline (last 30 days)
-    const thirtyDaysAgo = new Date(now);
-    thirtyDaysAgo.setDate(now.getDate() - 30);
     const dailyTimelineMap = {};
 
-    let filterBound = new Date(0);
-    if (timeframe === 'today') filterBound = startOfToday;
-    else if (timeframe === 'week') filterBound = startOfWeek;
-    else if (timeframe === 'month') filterBound = startOfMonth;
-    else if (timeframe === 'quarter') filterBound = startOfQuarter;
-    else if (timeframe === 'year') filterBound = startOfYear;
-
-    const filteredLogs = workLogs.filter(log => new Date(log.date) >= filterBound);
+    const filteredLogs = workLogs.filter(log => {
+      const logDate = new Date(log.date);
+      return logDate >= filterStart && logDate <= filterEnd;
+    });
 
     filteredLogs.forEach(log => {
       const logDate = new Date(log.date);
       
-      if (logDate >= startOfToday) tasksToday++;
-      if (logDate >= startOfWeek) tasksThisWeek++;
-      if (logDate >= startOfMonth) tasksThisMonth++;
+      if (logDate >= startOfToday && logDate <= endOfToday) tasksToday++;
+      if (logDate >= new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay(), 0, 0, 0, 0)) tasksThisWeek++;
+      if (logDate >= new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0)) tasksThisMonth++;
       
-      totalHours += (log.timeSpent / 60);
+      const hours = (log.timeSpent / 60);
+      totalHours += hours;
 
       // Task Type
-      taskTypeDistribution[log.taskType] = (taskTypeDistribution[log.taskType] || 0) + 1;
+      const tType = log.taskType || 'Other';
+      taskTypeDistribution[tType] = (taskTypeDistribution[tType] || 0) + 1;
       
       // Client
-      const cName = log.client?.name || 'Unknown';
-      clientDistribution[cName] = (clientDistribution[cName] || 0) + (log.timeSpent / 60);
+      const cName = log.client?.name || 'Internal/General';
+      clientDistribution[cName] = (clientDistribution[cName] || 0) + hours;
 
       // Project
       if (log.project) {
         const pName = log.project.name;
-        projectDistribution[pName] = (projectDistribution[pName] || 0) + (log.timeSpent / 60);
+        projectDistribution[pName] = (projectDistribution[pName] || 0) + hours;
       }
 
-      // Timeline (only last 30 days)
-      if (logDate >= thirtyDaysAgo) {
-        const dateStr = logDate.toISOString().slice(0, 10);
-        dailyTimelineMap[dateStr] = (dailyTimelineMap[dateStr] || 0) + (log.timeSpent / 60);
-      }
+      // Group by date for timeline
+      const dateStr = logDate.toISOString().slice(0, 10);
+      dailyTimelineMap[dateStr] = (dailyTimelineMap[dateStr] || 0) + hours;
     });
 
     // Formatting for Recharts
     const taskTypeChart = Object.keys(taskTypeDistribution).map(k => ({ name: k, value: taskTypeDistribution[k] }));
-    const clientChart = Object.keys(clientDistribution).map(k => ({ name: k, hours: Math.round(clientDistribution[k]*10)/10 }));
-    const projectChart = Object.keys(projectDistribution).map(k => ({ name: k, hours: Math.round(projectDistribution[k]*10)/10 }));
+    const clientChart = Object.keys(clientDistribution).map(k => ({ name: k, hours: Math.round(clientDistribution[k] * 10) / 10 }));
+    const projectChart = Object.keys(projectDistribution).map(k => ({ name: k, hours: Math.round(projectDistribution[k] * 10) / 10 }));
     
     // Load office holidays list
-    const holidaysFilePath = path.join(process.cwd(), 'src/data/holidays.json');
-    let holidays = [];
-    try {
-      if (fs.existsSync(holidaysFilePath)) {
-        holidays = JSON.parse(fs.readFileSync(holidaysFilePath, 'utf8'));
+    const holidays = await getHolidays();
+
+    // Determine Timeline Range (for custom, use exact selected range; otherwise 30 days)
+    const dailyTimeline = [];
+    let timelineStart = new Date(now.getTime() - (29 * 24 * 60 * 60 * 1000));
+    let timelineEnd = new Date(now);
+
+    if (timeframe === 'custom' && startDateParam) {
+      const [sy, sm, sd] = startDateParam.split('-').map(Number);
+      timelineStart = new Date(sy, sm - 1, sd);
+      if (endDateParam) {
+        const [ey, em, ed] = endDateParam.split('-').map(Number);
+        timelineEnd = new Date(ey, em - 1, ed);
+      } else {
+        timelineEnd = new Date(sy, sm - 1, sd);
       }
-    } catch (err) {
-      console.error('Failed to load holidays in employee endpoint:', err);
+    } else if (timeframe === 'month') {
+      timelineStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      timelineEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    } else if (timeframe === 'week') {
+      timelineStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+      timelineEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay() + 6);
+    } else if (timeframe === 'today') {
+      timelineStart = startOfToday;
+      timelineEnd = startOfToday;
     }
 
-    // Fill empty days for timeline
-    const dailyTimeline = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
+    // Limit daily points to max 60 days to prevent chart clutter; if range is longer, generate weekly/monthly points
+    const msDiff = timelineEnd.getTime() - timelineStart.getTime();
+    const daysDiff = Math.max(1, Math.min(60, Math.floor(msDiff / (24 * 60 * 60 * 1000)) + 1));
+
+    for (let i = 0; i < daysDiff; i++) {
+      const d = new Date(timelineStart);
+      d.setDate(timelineStart.getDate() + i);
       const dateStr = d.toISOString().slice(0, 10);
       
-      const dayOfWeek = d.getUTCDay(); // 0 is Sunday, 6 is Saturday
+      const dayOfWeek = d.getDay(); // 0 is Sunday, 6 is Saturday
       const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
       const isHoliday = holidays.includes(dateStr);
 
       dailyTimeline.push({
         date: dateStr,
+        label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         isWeekend,
         isHoliday,
-        hours: Math.round((dailyTimelineMap[dateStr] || 0)*10)/10
+        hours: Math.round((dailyTimelineMap[dateStr] || 0) * 10) / 10
       });
     }
 
@@ -150,23 +192,33 @@ export async function GET(req, { params }) {
       });
     }
 
-    // OKR Calculation
-    let totalOkrs = 0;
-    let completedOkrs = 0;
-    okrs.forEach(okr => {
-      okr.keyResults.forEach(kr => {
-        totalOkrs += kr.target;
-        completedOkrs += kr.current;
+    // OKR Progress Calculation
+    let okrProgress = 0;
+    if (okrs.length > 0) {
+      let totalCurrent = 0;
+      let totalTarget = 0;
+      okrs.forEach(okr => {
+        if (okr.keyResults && okr.keyResults.length > 0) {
+          okr.keyResults.forEach(kr => {
+            totalCurrent += (kr.current || 0);
+            totalTarget += (kr.target || 1);
+          });
+        } else if (okr.progress !== undefined) {
+          totalCurrent += okr.progress;
+          totalTarget += 100;
+        }
       });
-    });
-    const okrProgress = totalOkrs > 0 ? Math.min(100, Math.round((completedOkrs / totalOkrs) * 100)) : 0;
+      okrProgress = totalTarget > 0 ? Math.min(100, Math.round((totalCurrent / totalTarget) * 100)) : 0;
+    }
 
-    // Working Days
+    // Working Days & Productivity Metrics
     const uniqueDays = new Set(filteredLogs.map(l => new Date(l.date).toISOString().slice(0, 10))).size;
     const avgDailyHours = uniqueDays > 0 ? (totalHours / uniqueDays) : 0;
 
-    // Artificial Productivity Score (0-100) based on hours and okrs
-    const prodScore = Math.min(100, Math.round((okrProgress * 0.6) + (avgDailyHours > 6 ? 40 : (avgDailyHours/6)*40)));
+    // Productivity Score (0-100)
+    const baseHourScore = avgDailyHours >= 7 ? 50 : (avgDailyHours / 7) * 50;
+    const baseOkrScore = (okrProgress / 100) * 50;
+    const prodScore = Math.min(100, Math.round(baseHourScore + baseOkrScore));
 
     return NextResponse.json({
       metrics: {
@@ -174,11 +226,12 @@ export async function GET(req, { params }) {
         tasksThisWeek,
         tasksThisMonth,
         totalTasks: filteredLogs.length,
-        totalHours: Math.round(totalHours),
+        totalHours: Math.round(totalHours * 10) / 10,
         avgDailyHours: Math.round(avgDailyHours * 10) / 10,
+        workingDays: uniqueDays,
         okrProgress,
         productivityScore: prodScore,
-        status: prodScore > 80 ? 'Excellent' : prodScore > 50 ? 'Good' : 'Needs Attention'
+        status: prodScore >= 80 ? 'Excellent' : prodScore >= 50 ? 'Good' : 'Needs Attention'
       },
       charts: {
         taskType: taskTypeChart,
@@ -187,9 +240,10 @@ export async function GET(req, { params }) {
         dailyTimeline,
         monthlyTimeline
       },
-      history: filteredLogs.slice(0, 50) // Return last 50 for table
+      history: filteredLogs.slice(0, 100) // Return up to 100 logs
     });
   } catch (err) {
+    console.error('[API /api/analytics/employee] Error:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }

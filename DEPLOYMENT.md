@@ -37,10 +37,10 @@ Your application is now configured for Vercel deployment with Neon PostgreSQL. T
 
 | # | Name | Value |
 |---|------|-------|
-| 1 | `DATABASE_URL` | `postgresql://neondb_owner:npg_yFuHdJ3nAC6X@ep-wild-star-ay1793sk-pooler.c-5.us-east-2.aws.neon.tech/neondb?channel_binding=require&sslmode=require` |
-| 2 | `DATABASE_URL_UNPOOLED` | `postgresql://neondb_owner:npg_yFuHdJ3nAC6X@ep-wild-star-ay1793sk.c-5.us-east-2.aws.neon.tech/neondb?channel_binding=require&sslmode=require` |
-| 3 | `JWT_SECRET` | `creative-team-productivity-secret-key-2026` |
-| 4 | `NEXTAUTH_SECRET` | `creative-team-productivity-secret-key-2026` |
+| 1 | `DATABASE_URL` | `<YOUR_NEON_POOLED_DATABASE_URL>` |
+| 2 | `DATABASE_URL_UNPOOLED` | `<YOUR_NEON_UNPOOLED_DATABASE_URL>` |
+| 3 | `JWT_SECRET` | `<YOUR_JWT_SECRET>` |
+| 4 | `NEXTAUTH_SECRET` | `<YOUR_NEXTAUTH_SECRET>` |
 
 ### ⚠️ Important Notes:
 

@@ -48,3 +48,6 @@ next-env.d.ts
 *.db-wal
 *.db-shm
 /backups/
+/prisma/sqlite-client/
+/.netlify/
+/open_firewall_port_3000.bat

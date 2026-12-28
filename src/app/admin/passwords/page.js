@@ -168,10 +168,10 @@ export default function AdminPasswordManager() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen bg-[var(--bg-main)]">
+    <div className="flex min-h-screen bg-[var(--bg-primary)]">
       <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
-        <header className="flex justify-between items-end mb-8">
+      <main className="flex-1 p-4 pt-16 sm:p-6 sm:pt-16 lg:p-8 lg:pt-8 overflow-y-auto overflow-x-hidden">
+        <header className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-white flex items-center gap-2">
               <Shield className="w-6 h-6 text-[var(--primary)]" />
@@ -227,7 +227,8 @@ export default function AdminPasswordManager() {
             </div>
           </div>
           
-          <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-[rgba(255,255,255,0.02)]">
                 <th className="p-4 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Platform & URL</th>
@@ -295,7 +296,8 @@ export default function AdminPasswordManager() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
         </div>
       </main>
 
