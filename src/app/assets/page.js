@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
+import { getAssetImageUrl, ASSET_CATEGORY_LABELS, ASSET_STATUS_META } from '@/lib/assetHelpers';
 import { 
   Search, 
   Camera, 
@@ -16,32 +17,6 @@ import {
   CheckCircle2, 
   AlertCircle 
 } from 'lucide-react';
-
-const getAssetImageUrl = (name) => {
-  const n = name.toLowerCase();
-  if (n.includes('canon') || n.includes('sony') || n.includes('camera') || n.includes('d5600') || n.includes('90 d') || n.includes('200 d') || n.includes('gh5') || n.includes('lumix')) {
-    return 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400&q=80'; // Camera
-  }
-  if (n.includes('mic') || n.includes('saramonic') || n.includes('boya') || n.includes('acoustic') || n.includes('rode') || n.includes('audio') || n.includes('microphone')) {
-    return 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=400&q=80'; // Microphone
-  }
-  if (n.includes('light') || n.includes('softbox') || n.includes('godox') || n.includes('simpex') || n.includes('diffuser') || n.includes('led') || n.includes('bulb') || n.includes('reflector')) {
-    return 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=400&q=80'; // Studio Light
-  }
-  if (n.includes('tripod') || n.includes('stand') || n.includes('monopod') || n.includes('slider') || n.includes('rig')) {
-    return 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=400&q=80'; // Tripod/Stand
-  }
-  if (n.includes('lens') || n.includes('sigma') || n.includes('tamron')) {
-    return 'https://images.unsplash.com/photo-1617005082133-548c4dd27f35?w=400&q=80'; // Camera Lens
-  }
-  if (n.includes('card') || n.includes('sandisk') || n.includes('sd') || n.includes('memory') || n.includes('hard drive') || n.includes('ssd')) {
-    return 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=400&q=80'; // SD Card/Memory
-  }
-  if (n.includes('battery') || n.includes('charger') || n.includes('power bank')) {
-    return 'https://images.unsplash.com/photo-1624996379697-f01d168b1a52?w=400&q=80'; // Battery/Power
-  }
-  return 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=400&q=80'; // Generic tech
-};
 
 export default function AssetVault() {
   const router = useRouter();
@@ -207,7 +182,7 @@ export default function AssetVault() {
 
       <main className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
         {/* Header */}
-        <header className="h-16 border-b border-[var(--glass-border)] bg-[rgba(7,7,15,0.8)] backdrop-blur-md px-8 flex items-center justify-between">
+        <header className="h-16 min-h-16 border-b border-[var(--glass-border)] px-4 lg:px-8 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10">
           <div>
             <h2 className="text-sm font-extrabold text-white">Asset Vault</h2>
             <p className="text-[10px] text-[var(--text-muted)]">Browse available production gear and request active checkouts</p>
@@ -340,19 +315,13 @@ export default function AssetVault() {
                         <div className="absolute inset-0 bg-gradient-to-t from-[var(--glass-bg)] to-transparent pointer-events-none"></div>
                         
                         {/* Category Badge */}
-                        <span className="absolute top-2.5 left-2.5 text-[8px] uppercase font-bold bg-[#111127]/90 text-[var(--primary-light)] px-2 py-0.5 rounded border border-[rgba(99,102,241,0.2)] tracking-wider">
-                          {asset.category.replace('_', ' & ')}
+                        <span className="absolute top-2.5 left-2.5 text-[9px] uppercase font-bold bg-black/55 backdrop-blur-md text-white keep-white px-2 py-0.5 rounded-md border border-white/15 tracking-wider">
+                          {ASSET_CATEGORY_LABELS[asset.category] || asset.category.replace('_', ' & ')}
                         </span>
                         
                         {/* Status Badge */}
-                        <span className={`absolute top-2.5 right-2.5 text-[8px] font-extrabold py-0.5 px-2 rounded-lg ${
-                          asset.status === 'AVAILABLE'
-                            ? 'bg-emerald-500/90 text-white shadow-sm'
-                            : asset.status === 'CHECKED_OUT'
-                            ? 'bg-amber-500/90 text-white shadow-sm'
-                            : 'bg-red-500/90 text-white shadow-sm'
-                        }`}>
-                          {asset.status.replace('_', ' ')}
+                        <span className={`absolute top-2.5 right-2.5 text-[9px] font-bold py-0.5 px-2 rounded-lg ${(ASSET_STATUS_META[asset.status] || ASSET_STATUS_META.RETIRED).solidBadgeClass}`}>
+                          {(ASSET_STATUS_META[asset.status] || ASSET_STATUS_META.RETIRED).label}
                         </span>
                       </div>
 
