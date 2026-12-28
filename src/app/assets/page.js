@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
-import { getAssetImageUrl, ASSET_CATEGORY_LABELS, ASSET_STATUS_META } from '@/lib/assetHelpers';
+import { getAssetImageUrl, ASSET_CATEGORY_LABELS, ASSET_STATUS_META, hasOriginalImage } from '@/lib/assetHelpers';
 import { 
   Search, 
   Camera, 
@@ -314,10 +314,17 @@ export default function AssetVault() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-[var(--glass-bg)] to-transparent pointer-events-none"></div>
                         
-                        {/* Category Badge */}
-                        <span className="absolute top-2.5 left-2.5 text-[9px] uppercase font-bold bg-black/55 backdrop-blur-md text-white keep-white px-2 py-0.5 rounded-md border border-white/15 tracking-wider">
-                          {ASSET_CATEGORY_LABELS[asset.category] || asset.category.replace('_', ' & ')}
-                        </span>
+                        {/* Category & Original Image Badges */}
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          <span className="text-[9px] uppercase font-bold bg-black/55 backdrop-blur-md text-white keep-white px-2 py-0.5 rounded-md border border-white/15 tracking-wider">
+                            {ASSET_CATEGORY_LABELS[asset.category] || asset.category.replace('_', ' & ')}
+                          </span>
+                          {hasOriginalImage(asset) && (
+                            <span className="text-[9px] font-bold bg-sky-600/85 backdrop-blur-md text-white keep-white px-1.5 py-0.5 rounded-md border border-sky-300/30">
+                              Original
+                            </span>
+                          )}
+                        </div>
                         
                         {/* Status Badge */}
                         <span className={`absolute top-2.5 right-2.5 text-[9px] font-bold py-0.5 px-2 rounded-lg ${(ASSET_STATUS_META[asset.status] || ASSET_STATUS_META.RETIRED).solidBadgeClass}`}>

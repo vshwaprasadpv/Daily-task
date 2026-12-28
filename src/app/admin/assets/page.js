@@ -7,6 +7,8 @@ import {
   getAssetImageUrl,
   ASSET_CATEGORY_LABELS,
   ASSET_STATUS_META,
+  ASSET_STOCK_PRESETS,
+  hasOriginalImage,
   getOverdueDays,
   downloadCsvFile,
 } from '@/lib/assetHelpers';
@@ -34,6 +36,9 @@ import {
   Box,
   RotateCcw,
   Sparkles,
+  Camera,
+  Image as ImageIcon,
+  Link2,
 } from 'lucide-react';
 
 export default function AdminAssetInventory() {
@@ -59,6 +64,14 @@ export default function AdminAssetInventory() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [imageFilter, setImageFilter] = useState('all'); // 'all' | 'original' | 'stock'
+
+  // Original Image Options state inside Add/Edit Modal & Quick Photo Modal
+  const [imageSourceMode, setImageSourceMode] = useState('upload'); // 'upload' | 'url' | 'preset' | 'auto'
+  const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const [photoModalAsset, setPhotoModalAsset] = useState(null);
+  const [photoModalUrl, setPhotoModalUrl] = useState('');
+  const [savingPhotoModal, setSavingPhotoModal] = useState(false);
 
   // Modal: Asset Add/Edit
   const [showAssetModal, setShowAssetModal] = useState(false);
@@ -174,6 +187,7 @@ export default function AdminAssetInventory() {
     setAssetLocation('Studio A');
     setAssetNotes('');
     setAssetImageUrl('');
+    setImageSourceMode('upload');
     setShowAssetModal(true);
   };
 
@@ -187,12 +201,12 @@ export default function AdminAssetInventory() {
     setAssetLocation(asset.location || '');
     setAssetNotes(asset.notes || '');
     setAssetImageUrl(asset.imageUrl || '');
+    setImageSourceMode(asset.imageUrl ? 'url' : 'upload');
     setShowAssetModal(true);
   };
 
-  const handleAssetImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadAssetFile = async (file) => {
+    if (!file) return null;
     setUploadingPhoto(true);
     setError('');
     try {
@@ -201,11 +215,64 @@ export default function AdminAssetInventory() {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Image upload failed');
-      setAssetImageUrl(data.url);
+      return data.url;
     } catch (err) {
       setError('Photo upload failed: ' + err.message);
+      return null;
     } finally {
       setUploadingPhoto(false);
+    }
+  };
+
+  const handleAssetImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    const url = await uploadAssetFile(file);
+    if (url) {
+      setAssetImageUrl(url);
+    }
+  };
+
+  const handleOpenQuickPhoto = (asset) => {
+    setPhotoModalAsset(asset);
+    setPhotoModalUrl(asset.imageUrl || '');
+    setImageSourceMode(asset.imageUrl ? 'url' : 'upload');
+    setShowPhotoModal(true);
+  };
+
+  const handleQuickPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    const url = await uploadAssetFile(file);
+    if (url) {
+      setPhotoModalUrl(url);
+    }
+  };
+
+  const handleSaveQuickPhoto = async (e) => {
+    e.preventDefault();
+    if (!photoModalAsset) return;
+    setSavingPhotoModal(true);
+    setError('');
+    try {
+      const res = await fetch(`/api/assets/${photoModalAsset.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageUrl: photoModalUrl.trim() ? photoModalUrl.trim() : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update asset photo');
+      showToastSuccess(
+        photoModalUrl.trim()
+          ? `Original image updated for "${photoModalAsset.name}".`
+          : `Reverted "${photoModalAsset.name}" to auto category thumbnail.`
+      );
+      setShowPhotoModal(false);
+      fetchData(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingPhotoModal(false);
     }
   };
 
@@ -500,6 +567,11 @@ export default function AdminAssetInventory() {
     return assets.filter((asset) => {
       const matchesCategory = categoryFilter === 'all' || asset.category === categoryFilter;
       const matchesStatus = statusFilter === 'all' || asset.status === statusFilter;
+      const hasOrig = hasOriginalImage(asset);
+      const matchesImage =
+        imageFilter === 'all' ||
+        (imageFilter === 'original' && hasOrig) ||
+        (imageFilter === 'stock' && !hasOrig);
       const matchesSearch =
         q === '' ||
         (asset.name || '').toLowerCase().includes(q) ||
@@ -508,9 +580,9 @@ export default function AdminAssetInventory() {
         (asset.location || '').toLowerCase().includes(q) ||
         (asset.notes || '').toLowerCase().includes(q);
 
-      return matchesCategory && matchesStatus && matchesSearch;
+      return matchesCategory && matchesStatus && matchesImage && matchesSearch;
     });
-  }, [assets, categoryFilter, statusFilter, searchQuery]);
+  }, [assets, categoryFilter, statusFilter, imageFilter, searchQuery]);
 
   const activeRepairs = useMemo(
     () => maintenanceLogs.filter((m) => m.status === 'UNDER_REPAIR'),
@@ -528,24 +600,27 @@ export default function AdminAssetInventory() {
     const checkedOut = assets.filter((a) => a.status === 'CHECKED_OUT').length;
     const repair = assets.filter((a) => a.status === 'UNDER_MAINTENANCE').length;
     const retired = assets.filter((a) => a.status === 'RETIRED').length;
+    const originalPhotos = assets.filter((a) => hasOriginalImage(a)).length;
     return {
       total,
       available,
       checkedOut,
       repair,
       retired,
+      originalPhotos,
       availPct: total > 0 ? Math.round((available / total) * 100) : 0,
       outPct: total > 0 ? Math.round((checkedOut / total) * 100) : 0,
       repairPct: total > 0 ? Math.round((repair / total) * 100) : 0,
     };
   }, [assets]);
 
-  const hasActiveFilters = searchQuery.trim() !== '' || categoryFilter !== 'all' || statusFilter !== 'all';
+  const hasActiveFilters = searchQuery.trim() !== '' || categoryFilter !== 'all' || statusFilter !== 'all' || imageFilter !== 'all';
 
   const clearFilters = () => {
     setSearchQuery('');
     setCategoryFilter('all');
     setStatusFilter('all');
+    setImageFilter('all');
   };
 
   if (!user) return null;
@@ -724,10 +799,13 @@ export default function AdminAssetInventory() {
                   <div style={{ width: `${stats.outPct}%` }} className="bg-amber-500 transition-all duration-500" title={`Checked Out: ${stats.checkedOut}`} />
                   <div style={{ width: `${stats.repairPct}%` }} className="bg-red-500 transition-all duration-500" title={`Maintenance: ${stats.repair}`} />
                 </div>
-                <div className="flex items-center gap-3 text-[11px] text-[var(--text-muted)] tabular-nums">
+                <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--text-muted)] tabular-nums">
                   <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> {stats.available} Ready</span>
                   <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> {stats.checkedOut} Out</span>
                   <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" /> {stats.repair} Repair</span>
+                  <span className="inline-flex items-center gap-1 pl-2 border-l border-[var(--glass-border)] text-[var(--primary)] font-semibold">
+                    <Camera className="w-3 h-3" /> {stats.originalPhotos}/{stats.total} Original Photos
+                  </span>
                 </div>
               </div>
             )}
@@ -841,6 +919,18 @@ export default function AdminAssetInventory() {
                     <option value="UNDER_MAINTENANCE">Under Maintenance</option>
                     <option value="RETIRED">Retired</option>
                   </select>
+
+                  {/* Image Source Filter */}
+                  <select
+                    value={imageFilter}
+                    onChange={(e) => setImageFilter(e.target.value)}
+                    aria-label="Filter by image type"
+                    className="bg-[var(--bg-subtle)] border border-[var(--glass-border)] rounded-xl py-2 px-3 text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
+                  >
+                    <option value="all">All Photos</option>
+                    <option value="original">Original Photos Only</option>
+                    <option value="stock">Needs Original Photo</option>
+                  </select>
                 </div>
 
                 {/* Clear + View Toggle */}
@@ -938,9 +1028,14 @@ export default function AdminAssetInventory() {
                               {ASSET_CATEGORY_LABELS[asset.category] || 'Miscellaneous'}
                             </span>
 
-                            <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-lg text-[10px] font-bold shadow-sm ${statusMeta.solidBadgeClass}`}>
-                              {statusMeta.label}
-                            </span>
+                            <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                              <span className={`px-2 py-1 rounded-lg text-[9px] font-bold backdrop-blur-md border keep-white ${hasOriginalImage(asset) ? 'bg-sky-600/85 text-white border-sky-300/30' : 'bg-black/55 text-white/80 border-white/15'}`}>
+                                {hasOriginalImage(asset) ? 'Original' : 'Stock'}
+                              </span>
+                              <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold shadow-sm ${statusMeta.solidBadgeClass}`}>
+                                {statusMeta.label}
+                              </span>
+                            </div>
 
                             <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
                               <h3 className="text-sm font-bold text-white keep-white line-clamp-1 drop-shadow">
@@ -1011,6 +1106,18 @@ export default function AdminAssetInventory() {
                           </div>
 
                           <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenQuickPhoto(asset)}
+                              title="Original Photo Options"
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                hasOriginalImage(asset)
+                                  ? 'text-sky-500 hover:bg-sky-500/12'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--primary)] hover:bg-[var(--primary-soft)]'
+                              }`}
+                            >
+                              <Camera className="w-4 h-4" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleOpenHistory(asset)}
@@ -1122,6 +1229,14 @@ export default function AdminAssetInventory() {
                                       <Wrench className="w-3.5 h-3.5" />
                                     </button>
                                   )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenQuickPhoto(asset)}
+                                    title="Original Photo Options"
+                                    className="p-1.5 rounded-lg bg-sky-500/12 text-sky-500 hover:bg-sky-500/20 transition-all cursor-pointer"
+                                  >
+                                    <Camera className="w-3.5 h-3.5" />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenHistory(asset)}
@@ -1486,35 +1601,109 @@ export default function AdminAssetInventory() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1.5">
-                  Photo Upload or Image URL (Optional)
-                </label>
-                <div className="flex flex-wrap sm:flex-nowrap gap-2.5 items-center">
-                  <input
-                    type="text"
-                    placeholder="Paste image URL or upload a photo..."
-                    value={assetImageUrl}
-                    onChange={(e) => setAssetImageUrl(e.target.value)}
-                    className="flex-1 min-w-0 bg-[var(--bg-subtle)] border border-[var(--glass-border)] rounded-xl py-2.5 px-3.5 text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-                  />
-                  <label className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--glass-border)] hover:border-[var(--glass-border-h)] text-[var(--text-primary)] font-semibold cursor-pointer whitespace-nowrap">
-                    {uploadingPhoto ? <div className="spinner !w-3.5 !h-3.5" /> : <Upload className="w-3.5 h-3.5" />}
-                    <span>{uploadingPhoto ? 'Uploading' : 'Upload'}</span>
-                    <input type="file" accept="image/*" onChange={handleAssetImageUpload} className="hidden" />
+              {/* Original Image Options Picker */}
+              <div className="p-4 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--glass-border)] space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5 text-[var(--primary)]" />
+                    <span>Original Image Options</span>
                   </label>
-                  {assetImageUrl && (
-                    <div className="w-10 h-10 rounded-xl overflow-hidden bg-[var(--bg-subtle)] border border-[var(--glass-border)] flex-shrink-0">
-                      <img
-                        src={assetImageUrl}
-                        alt="Preview"
-                        className="w-full h-full object-cover"
-                        onError={(e) => {
-                          e.target.style.display = 'none';
-                        }}
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${assetImageUrl ? 'bg-sky-500/12 text-sky-500' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'}`}>
+                    {assetImageUrl ? 'Custom / Original Set' : 'Auto Category Fallback'}
+                  </span>
+                </div>
+
+                {/* Source Option Pills */}
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-card)] border border-[var(--glass-border)]">
+                  {[
+                    { id: 'upload', label: 'Upload / Camera', icon: Upload },
+                    { id: 'url', label: 'Image URL', icon: Link2 },
+                    { id: 'preset', label: 'Studio Presets', icon: ImageIcon },
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setImageSourceMode(opt.id)}
+                        className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          imageSourceMode === opt.id
+                            ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <div className="w-16 h-16 rounded-xl overflow-hidden bg-[var(--bg-card)] border border-[var(--glass-border)] flex-shrink-0">
+                    <img
+                      src={assetImageUrl || getAssetImageUrl(assetName)}
+                      alt="Asset preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-2">
+                    {imageSourceMode === 'upload' && (
+                      <div className="flex flex-wrap gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--glass-border)] hover:border-[var(--primary)] text-[var(--text-primary)] font-semibold cursor-pointer">
+                          {uploadingPhoto ? <div className="spinner !w-3.5 !h-3.5" /> : <Upload className="w-3.5 h-3.5 text-[var(--primary)]" />}
+                          <span>{uploadingPhoto ? 'Uploading...' : 'Choose Photo'}</span>
+                          <input type="file" accept="image/*" onChange={handleAssetImageUpload} className="hidden" />
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--glass-border)] hover:border-[var(--primary)] text-[var(--text-primary)] font-semibold cursor-pointer">
+                          <Camera className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>Camera Snap</span>
+                          <input type="file" accept="image/*" capture="environment" onChange={handleAssetImageUpload} className="hidden" />
+                        </label>
+                      </div>
+                    )}
+
+                    {imageSourceMode === 'url' && (
+                      <input
+                        type="url"
+                        placeholder="https://... paste original photo link"
+                        value={assetImageUrl}
+                        onChange={(e) => setAssetImageUrl(e.target.value)}
+                        className="w-full bg-[var(--bg-card)] border border-[var(--glass-border)] rounded-xl py-2 px-3 text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
                       />
-                    </div>
-                  )}
+                    )}
+
+                    {imageSourceMode === 'preset' && (
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {ASSET_STOCK_PRESETS.map((preset) => (
+                          <button
+                            key={preset.key}
+                            type="button"
+                            onClick={() => setAssetImageUrl(preset.url)}
+                            title={preset.label}
+                            className={`relative h-10 rounded-lg overflow-hidden border transition-all cursor-pointer ${
+                              assetImageUrl === preset.url
+                                ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
+                                : 'border-[var(--glass-border)] opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            <img src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {assetImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setAssetImageUrl('')}
+                        className="text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                      >
+                        Clear custom image (use auto category match)
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -1930,6 +2119,146 @@ export default function AdminAssetInventory() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Original Image Options Modal */}
+      {showPhotoModal && photoModalAsset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-[480px] p-6 rounded-3xl glass-panel animate-slide-up relative">
+            <button
+              type="button"
+              onClick={() => setShowPhotoModal(false)}
+              aria-label="Close modal"
+              className="absolute right-4 top-4 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1.5 rounded-xl hover:bg-[var(--bg-hover)] transition-all cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="mb-4">
+              <span className="text-[10px] uppercase font-bold text-[var(--primary)] tracking-wider">
+                Original Image Manager
+              </span>
+              <h3 className="text-base font-bold text-[var(--text-primary)] mt-1">{photoModalAsset.name}</h3>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                Attach a real studio photo, snap from camera, paste a URL, or select a preset.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveQuickPhoto} className="space-y-4 text-xs">
+              <div className="relative h-44 rounded-2xl overflow-hidden bg-[var(--bg-subtle)] border border-[var(--glass-border)]">
+                <img
+                  src={photoModalUrl || getAssetImageUrl(photoModalAsset.name)}
+                  alt={photoModalAsset.name}
+                  className="w-full h-full object-cover"
+                />
+                <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold backdrop-blur-md keep-white ${photoModalUrl ? 'bg-sky-600/90 text-white' : 'bg-black/60 text-white'}`}>
+                  {photoModalUrl ? 'Original / Custom Image' : 'Auto Category Stock'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--glass-border)]">
+                {[
+                  { id: 'upload', label: 'Upload / Snap', icon: Upload },
+                  { id: 'url', label: 'Paste URL', icon: Link2 },
+                  { id: 'preset', label: 'Studio Presets', icon: ImageIcon },
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setImageSourceMode(opt.id)}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                        imageSourceMode === opt.id
+                          ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {imageSourceMode === 'upload' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-dashed border-[var(--glass-border-h)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+                    {uploadingPhoto ? <div className="spinner" /> : <Upload className="w-5 h-5 text-[var(--primary)]" />}
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      {uploadingPhoto ? 'Uploading...' : 'Upload Photo'}
+                    </span>
+                    <input type="file" accept="image/*" onChange={handleQuickPhotoUpload} className="hidden" />
+                  </label>
+                  <label className="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl bg-[var(--bg-subtle)] border border-dashed border-[var(--glass-border-h)] hover:border-emerald-500 cursor-pointer transition-colors">
+                    <Camera className="w-5 h-5 text-emerald-500" />
+                    <span className="font-semibold text-[var(--text-primary)]">Take Photo</span>
+                    <input type="file" accept="image/*" capture="environment" onChange={handleQuickPhotoUpload} className="hidden" />
+                  </label>
+                </div>
+              )}
+
+              {imageSourceMode === 'url' && (
+                <input
+                  type="url"
+                  placeholder="https://... paste original gear image URL"
+                  value={photoModalUrl}
+                  onChange={(e) => setPhotoModalUrl(e.target.value)}
+                  className="w-full bg-[var(--bg-subtle)] border border-[var(--glass-border)] rounded-xl py-2.5 px-3.5 text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+                />
+              )}
+
+              {imageSourceMode === 'preset' && (
+                <div className="grid grid-cols-4 gap-2">
+                  {ASSET_STOCK_PRESETS.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => setPhotoModalUrl(preset.url)}
+                      className={`group relative h-14 rounded-xl overflow-hidden border transition-all cursor-pointer ${
+                        photoModalUrl === preset.url
+                          ? 'border-[var(--primary)] ring-2 ring-[var(--primary-soft)]'
+                          : 'border-[var(--glass-border)]'
+                      }`}
+                    >
+                      <img src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
+                      <span className="sr-only">{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--glass-border)]">
+                {photoModalUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoModalUrl('')}
+                    className="text-[11px] font-semibold text-[var(--danger)] hover:underline cursor-pointer"
+                  >
+                    Remove Original Photo
+                  </button>
+                ) : <span />}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPhotoModal(false)}
+                    className="px-4 py-2 rounded-xl bg-[var(--bg-subtle)] border border-[var(--glass-border)] text-[var(--text-primary)] font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPhotoModal || uploadingPhoto}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)] text-white keep-white font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingPhotoModal ? 'Saving...' : 'Save Photo'}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

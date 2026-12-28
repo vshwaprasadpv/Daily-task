@@ -2,30 +2,77 @@
  * Shared helpers and visual metadata for Studio Asset Inventory & Asset Vault views.
  */
 
+export const ASSET_STOCK_PRESETS = [
+  {
+    key: 'camera',
+    label: 'Cinema / DSLR Camera',
+    url: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500&q=80',
+  },
+  {
+    key: 'mic',
+    label: 'Studio Microphone',
+    url: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=500&q=80',
+  },
+  {
+    key: 'light',
+    label: 'Studio Lighting',
+    url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=500&q=80',
+  },
+  {
+    key: 'lens',
+    label: 'Camera Lens',
+    url: 'https://images.unsplash.com/photo-1617005082133-548c4dd27f35?w=500&q=80',
+  },
+  {
+    key: 'tripod',
+    label: 'Tripod / Rig / Stand',
+    url: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500&q=80',
+  },
+  {
+    key: 'storage',
+    label: 'SD Card / SSD Storage',
+    url: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&q=80',
+  },
+  {
+    key: 'power',
+    label: 'Battery & Charger',
+    url: 'https://images.unsplash.com/photo-1624996379697-f01d168b1a52?w=500&q=80',
+  },
+  {
+    key: 'tech',
+    label: 'General Studio Tech',
+    url: 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500&q=80',
+  },
+];
+
+export function hasOriginalImage(asset) {
+  return Boolean(asset?.imageUrl && String(asset.imageUrl).trim().length > 0);
+}
+
 export function getAssetImageUrl(name = '') {
   const n = name.toLowerCase();
   if (n.includes('canon') || n.includes('sony') || n.includes('camera') || n.includes('d5600') || n.includes('90 d') || n.includes('200 d') || n.includes('gh5') || n.includes('lumix')) {
-    return 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500&q=80';
+    return ASSET_STOCK_PRESETS[0].url;
   }
   if (n.includes('mic') || n.includes('saramonic') || n.includes('boya') || n.includes('acoustic') || n.includes('rode') || n.includes('audio') || n.includes('microphone')) {
-    return 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?w=500&q=80';
+    return ASSET_STOCK_PRESETS[1].url;
   }
   if (n.includes('light') || n.includes('softbox') || n.includes('godox') || n.includes('simpex') || n.includes('diffuser') || n.includes('led') || n.includes('bulb') || n.includes('reflector')) {
-    return 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=500&q=80';
-  }
-  if (n.includes('tripod') || n.includes('stand') || n.includes('monopod') || n.includes('slider') || n.includes('rig')) {
-    return 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500&q=80';
+    return ASSET_STOCK_PRESETS[2].url;
   }
   if (n.includes('lens') || n.includes('sigma') || n.includes('tamron')) {
-    return 'https://images.unsplash.com/photo-1617005082133-548c4dd27f35?w=500&q=80';
+    return ASSET_STOCK_PRESETS[3].url;
+  }
+  if (n.includes('tripod') || n.includes('stand') || n.includes('monopod') || n.includes('slider') || n.includes('rig')) {
+    return ASSET_STOCK_PRESETS[4].url;
   }
   if (n.includes('card') || n.includes('sandisk') || n.includes('sd') || n.includes('memory') || n.includes('hard drive') || n.includes('ssd')) {
-    return 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=500&q=80';
+    return ASSET_STOCK_PRESETS[5].url;
   }
   if (n.includes('battery') || n.includes('charger') || n.includes('power bank')) {
-    return 'https://images.unsplash.com/photo-1624996379697-f01d168b1a52?w=500&q=80';
+    return ASSET_STOCK_PRESETS[6].url;
   }
-  return 'https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500&q=80';
+  return ASSET_STOCK_PRESETS[7].url;
 }
 
 export const ASSET_CATEGORY_LABELS = {
